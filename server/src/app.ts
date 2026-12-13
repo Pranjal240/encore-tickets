@@ -1,5 +1,4 @@
 import express from 'express';
-import type { DatabaseSync } from 'node:sqlite';
 import { requireAuth } from './auth/auth.middleware.js';
 import { authRoutes } from './auth/auth.routes.js';
 import { createAuthService } from './auth/auth.service.js';
@@ -8,9 +7,10 @@ import { createBookingService } from './bookings/booking.service.js';
 import { errorHandler } from './errors.js';
 import { eventRoutes } from './events/event.routes.js';
 import { createEventService } from './events/event.service.js';
+import type { Database } from './db.js';
 
 export interface AppOptions {
-  db: DatabaseSync;
+  db: Database;
   jwtSecret: string;
   /** Injected so tests can control which events are in the past. */
   now?: () => Date;

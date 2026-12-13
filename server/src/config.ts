@@ -3,6 +3,7 @@ import { randomBytes } from 'node:crypto';
 export interface Config {
   port: number;
   databasePath: string;
+  databaseToken: string | undefined;
   jwtSecret: string;
 }
 
@@ -13,7 +14,8 @@ export function loadConfig(env: Record<string, string | undefined>): Config {
   }
   return {
     port: Number(env.PORT) || 4000,
-    databasePath: env.DATABASE_PATH || 'data.db',
+    databasePath: env.TURSO_DATABASE_URL || env.DATABASE_PATH || 'data.db',
+    databaseToken: env.TURSO_AUTH_TOKEN,
     // Without a configured secret, sessions simply end when the server restarts.
     jwtSecret: secret || randomBytes(32).toString('hex'),
   };

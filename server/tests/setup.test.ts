@@ -19,6 +19,12 @@ describe('loadConfig', () => {
       databasePath: 'x.db',
     });
   });
+
+  it('uses the hosted database when one is configured', () => {
+    const env = { DATABASE_PATH: 'x.db', TURSO_DATABASE_URL: 'libsql://demo.example.test', TURSO_AUTH_TOKEN: 'token' };
+
+    expect(loadConfig(env)).toMatchObject({ databasePath: env.TURSO_DATABASE_URL, databaseToken: 'token' });
+  });
 });
 
 describe('seed', () => {

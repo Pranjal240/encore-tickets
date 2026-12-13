@@ -1,9 +1,8 @@
-import type { DatabaseSync } from 'node:sqlite';
 import { pathToFileURL } from 'node:url';
 import { registerSchema } from './auth/auth.schema.js';
 import { createUser } from './auth/auth.service.js';
 import { loadConfig } from './config.js';
-import { openDatabase } from './db.js';
+import { type Database, first, openDatabase } from './db.js';
 import { createEventService } from './events/event.service.js';
 import type { EventInput } from './events/event.schema.js';
 
@@ -23,15 +22,15 @@ const DAY = 24 * 60 * 60 * 1000;
 
 /** Safe to run repeatedly: existing accounts and events are left alone. */
 export async function seed(
-  db: DatabaseSync,
+  db: Database,
   admin: { email: string; password: string },
   now = new Date(),
 ): Promise<void> {
   const account = registerSchema.parse({ name: 'Box Office Admin', ...admin });
-  const existing = db.prepare('SELECT id FROM users WHERE email = ?').get(account.email);
+  const existing = first(db, 'SELECT id FROM users WHERE email = ?', account.email);
   if (!existing) await createUser(db, { ...account, role: 'admin' });
 
-  if (db.prepare('SELECT 1 FROM events LIMIT 1').get()) return;
+  if (first(db, 'SELECT 1 FROM events LIMIT 1')) return;
   const events = createEventService(db, () => now);
   for (const [code, name, venue, category, days, price, seatsAvailable] of SAMPLES) {
     const startsAt = new Date(now.getTime() + days * DAY).toISOString();
@@ -45,7 +44,8 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
   if (!email || !password) {
     throw new Error('Set ADMIN_EMAIL and ADMIN_PASSWORD (see .env.example)');
   }
-  const db = openDatabase(loadConfig(process.env).databasePath);
+  const config = loadConfig(process.env);
+  const db = openDatabase(config.databasePath, config.databaseToken);
   await seed(db, { email, password });
   db.close();
   console.log('Seeded the admin account and sample events.');

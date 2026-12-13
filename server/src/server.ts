@@ -8,7 +8,7 @@ import { openDatabase } from './db.js';
 const config = loadConfig(process.env);
 const app = express();
 
-app.use(createApp({ db: openDatabase(config.databasePath), jwtSecret: config.jwtSecret }));
+app.use(createApp({ db: openDatabase(config.databasePath, config.databaseToken), jwtSecret: config.jwtSecret }));
 
 // In production the built React app is served from the same origin as the API.
 const client = join(import.meta.dirname, '../../client/dist');

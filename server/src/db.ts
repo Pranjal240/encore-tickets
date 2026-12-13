@@ -1,8 +1,9 @@
-import { DatabaseSync } from 'node:sqlite';
+import Libsql from 'libsql';
+
+export type Database = Libsql.Database;
 
 const SCHEMA = `
   PRAGMA foreign_keys = ON;
-  PRAGMA journal_mode = WAL;
 
   CREATE TABLE IF NOT EXISTS users (
     id            INTEGER PRIMARY KEY,
@@ -41,15 +42,24 @@ const SCHEMA = `
   CREATE INDEX IF NOT EXISTS bookings_by_user ON bookings (user_id, booked_at);
 `;
 
-/** Opens (and if needed creates) the SQLite database at `path`. */
-export function openDatabase(path: string): DatabaseSync {
-  const db = new DatabaseSync(path);
+/** Opens (and if needed creates) the database: a SQLite file, or a hosted libSQL (Turso) URL. */
+export function openDatabase(path: string, authToken?: string): Database {
+  // shortcut: the synchronous client blocks the process while a hosted query runs; move to
+  // @libsql/client if traffic ever needs requests to overlap.
+  const db = new Libsql(path, { authToken } as Libsql.Options);
+  // A hosted database manages its own journal and refuses this pragma.
+  if (!path.startsWith('libsql:')) db.exec('PRAGMA journal_mode = WAL');
   db.exec(SCHEMA);
   return db;
 }
 
+/** First row of a query, if any. Not `.get()`: libsql's adds a `_metadata` field to the row. */
+export function first<T>(db: Database, sql: string, ...params: unknown[]): T | undefined {
+  return db.prepare(sql).all(...params)[0] as T | undefined;
+}
+
 /** Runs `work` atomically: every write in it is kept, or none is. */
-export function transaction<T>(db: DatabaseSync, work: () => T): T {
+export function transaction<T>(db: Database, work: () => T): T {
   db.exec('BEGIN IMMEDIATE');
   try {
     const result = work();

@@ -1,5 +1,4 @@
-import type { DatabaseSync } from 'node:sqlite';
-import { transaction } from '../db.js';
+import { type Database, first, transaction } from '../db.js';
 import { HttpError } from '../errors.js';
 import type { EventInput, SearchFilters } from './event.schema.js';
 
@@ -12,18 +11,16 @@ type EventRow = Omit<Event, 'price'> & { priceCents: number };
 const COLUMNS = `id, code, name, venue, category, starts_at AS startsAt,
   price_cents AS priceCents, seats_available AS seatsAvailable`;
 
-const SQLITE_CONSTRAINT_UNIQUE = 2067;
+const SQLITE_CONSTRAINT_UNIQUE = 'SQLITE_CONSTRAINT_UNIQUE';
 
 const toEvent = ({ priceCents, ...row }: EventRow): Event => ({ ...row, price: priceCents / 100 });
 /** Makes %, _ and \ in a search term match themselves. */
 const contains = (term: string) => `%${term.replace(/[\\%_]/g, '\\$&')}%`;
 const toCents = (price: number) => Math.round(price * 100);
 
-export function createEventService(db: DatabaseSync, now: () => Date) {
+export function createEventService(db: Database, now: () => Date) {
   function get(id: number): Event {
-    const row = db
-      .prepare(`SELECT ${COLUMNS} FROM events WHERE id = ? AND deleted_at IS NULL`)
-      .get(id) as EventRow | undefined;
+    const row = first<EventRow>(db, `SELECT ${COLUMNS} FROM events WHERE id = ? AND deleted_at IS NULL`, id);
     if (!row) throw new HttpError(404, 'Event not found');
     return toEvent(row);
   }
@@ -33,7 +30,7 @@ export function createEventService(db: DatabaseSync, now: () => Date) {
     try {
       return write();
     } catch (error) {
-      if ((error as { errcode?: number }).errcode === SQLITE_CONSTRAINT_UNIQUE) {
+      if ((error as { code?: string }).code === SQLITE_CONSTRAINT_UNIQUE) {
         throw new HttpError(409, `Event code ${code} is already in use`, {
           code: 'Already in use',
         });

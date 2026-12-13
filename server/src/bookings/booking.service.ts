@@ -1,5 +1,4 @@
-import type { DatabaseSync } from 'node:sqlite';
-import { transaction } from '../db.js';
+import { type Database, first, transaction } from '../db.js';
 import { HttpError } from '../errors.js';
 import type { EventService } from '../events/event.service.js';
 
@@ -39,7 +38,7 @@ const SELECT = `
          e.id AS eventId, e.code, e.name, e.venue, e.category, e.starts_at AS startsAt
   FROM bookings b JOIN events e ON e.id = b.event_id`;
 
-export function createBookingService(db: DatabaseSync, events: EventService, now: () => Date) {
+export function createBookingService(db: Database, events: EventService, now: () => Date) {
   const hasStarted = (startsAt: string) => startsAt <= now().toISOString();
 
   const toBooking = (row: BookingRow): Booking => ({
@@ -61,7 +60,7 @@ export function createBookingService(db: DatabaseSync, events: EventService, now
   });
 
   function findRow(id: number): BookingRow {
-    const row = db.prepare(`${SELECT} WHERE b.id = ?`).get(id) as BookingRow | undefined;
+    const row = first<BookingRow>(db, `${SELECT} WHERE b.id = ?`, id);
     if (!row) throw new HttpError(404, 'Booking not found');
     return row;
   }

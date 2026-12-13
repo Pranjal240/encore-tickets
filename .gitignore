@@ -7,3 +7,5 @@ coverage/
 *.log
 *.pdf
 *.bundle
+.vercel
+.env*.local
