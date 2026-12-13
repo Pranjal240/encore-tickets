@@ -26,3 +26,29 @@ export async function signIn(ctx: TestContext, role: 'user' | 'admin' = 'user') 
   const res = await ctx.api.post('/api/auth/login').send({ email, password });
   return `Bearer ${res.body.token}`;
 }
+
+export function eventInput(overrides: Record<string, unknown> = {}) {
+  return {
+    code: `EVT-${++sequence}`,
+    name: 'Monsoon Beats',
+    venue: 'Phoenix Arena, Pune',
+    category: 'concert',
+    startsAt: '2027-03-01T19:30:00.000Z',
+    price: 499.5,
+    seatsAvailable: 100,
+    ...overrides,
+  };
+}
+
+export async function createEvent(
+  ctx: TestContext,
+  adminAuth: string,
+  overrides: Record<string, unknown> = {},
+) {
+  const res = await ctx.api
+    .post('/api/events')
+    .set('Authorization', adminAuth)
+    .send(eventInput(overrides));
+  if (res.status !== 201) throw new Error(`createEvent failed: ${res.status} ${res.text}`);
+  return res.body as { id: number; code: string; seatsAvailable: number; price: number };
+}
