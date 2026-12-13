@@ -2,7 +2,7 @@
 
 /*
  * Visual language follows Credentia, an earlier project by the same author: flat glass with a hairline
- * border over still dark art, one red, numbered headings, and a button that floods from the pointer.
+ * border over dark art, photo artwork, one red, numbered headings, and a button that floods from the pointer.
  */
 @theme {
   --color-stage: #000000;
@@ -35,7 +35,7 @@ body {
   overflow-x: clip;
 }
 
-/* Drawn once and held still: nothing behind the glass moves. */
+/* Drawn once and held still behind everything. */
 body::before {
   content: '';
   position: fixed;
@@ -52,6 +52,10 @@ body::before {
 :focus-visible {
   outline: 2px solid var(--color-brand-ink);
   outline-offset: 3px;
+}
+/* A heading focused by script after navigation is not a control, so it gets no ring. */
+h1[tabindex='-1']:focus-visible {
+  outline: none;
 }
 
 @layer components {
@@ -160,6 +164,114 @@ body::before {
     color: var(--color-brand-ink);
   }
 
+  /* One-tap filters and tabs; pressed reads from aria-pressed so state is never colour-only markup. */
+  .chip {
+    min-height: 2.5rem;
+    cursor: pointer;
+    border-radius: 999px;
+    border: 1px solid var(--color-line);
+    background: rgb(255 255 255 / 0.04);
+    padding: 0 1rem;
+    font-size: 0.8125rem;
+    font-weight: 700;
+    white-space: nowrap;
+    transition:
+      background-color 0.2s,
+      border-color 0.2s,
+      color 0.2s,
+      border-radius 0.3s var(--ease-out-expo);
+  }
+  .chip:hover {
+    border-color: rgb(255 255 255 / 0.4);
+  }
+  .chip[aria-pressed='true'] {
+    border-color: var(--color-brand);
+    border-radius: 0.6rem;
+    background: var(--color-brand);
+    color: #fff;
+  }
+  .chip-rail {
+    display: flex;
+    min-width: 0;
+    gap: 1.5rem;
+    overflow-x: auto;
+    padding: 3px;
+    scrollbar-width: thin;
+  }
+
+  @media (min-width: 48rem) {
+    .chip-rail,
+    .chip-rail > [role='group'] {
+      flex-wrap: wrap;
+      row-gap: 0.6rem;
+    }
+    .chip-rail {
+      overflow: visible;
+    }
+    .chip-rail > [role='group'] {
+      flex-shrink: 1;
+    }
+  }
+
+  @media (max-width: 47.99rem) {
+    .chip-rail,
+    .expand-row {
+      scrollbar-width: none;
+    }
+  }
+
+  .badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    border-radius: 999px;
+    border: 1px solid rgb(255 255 255 / 0.2);
+    background: rgb(0 0 0 / 0.72);
+    padding: 0.2rem 0.7rem;
+    font-size: 0.6875rem;
+    font-weight: 800;
+  }
+
+  /* Panels that widen under the pointer; a swipeable row of tiles on narrow screens. */
+  .expand-row {
+    display: flex;
+    gap: 0.75rem;
+    overflow-x: auto;
+    padding: 3px;
+    scroll-snap-type: x mandatory;
+  }
+  .expand-panel {
+    position: relative;
+    display: flex;
+    flex: 0 0 11rem;
+    height: 13rem;
+    cursor: pointer;
+    overflow: hidden;
+    border-radius: 1.5rem;
+    border: 2px solid transparent;
+    scroll-snap-align: start;
+    transition:
+      flex-grow 0.5s var(--ease-out-expo),
+      border-radius 0.5s var(--ease-out-expo),
+      border-color 0.2s;
+  }
+  .expand-panel[aria-pressed='true'] {
+    border-color: var(--color-brand);
+  }
+  @media (min-width: 48rem) {
+    .expand-panel {
+      flex: 1 1 0;
+      min-width: 0;
+      height: 17rem;
+    }
+    .expand-panel:hover,
+    .expand-panel:focus-visible,
+    .expand-panel[aria-pressed='true'] {
+      flex-grow: 2.4;
+      border-radius: 2.25rem;
+    }
+  }
+
   .field {
     width: 100%;
     height: 3rem;
@@ -194,11 +306,21 @@ body::before {
     max-height: calc(100dvh - 2rem);
     overflow-x: hidden;
     overflow-y: auto;
+    overscroll-behavior: contain;
     background: rgb(16 16 17 / 0.96);
     color: inherit;
     border: 1px solid rgb(255 255 255 / 0.2);
     border-radius: 1.25rem;
     padding: 1.5rem;
+  }
+  .modal-medium {
+    width: min(40rem, calc(100vw - 1.5rem));
+  }
+  .modal-wide {
+    width: min(72rem, calc(100vw - 1.5rem));
+  }
+  .modal[open] {
+    animation: modal-in 0.45s var(--ease-out-expo);
   }
   .modal::backdrop {
     background: rgb(0 0 0 / 0.7);
@@ -217,6 +339,411 @@ body::before {
   }
 }
 
+/* MorphText: a quarter of the loop each; the delays on the words stagger them. */
+.morph-word {
+  opacity: 0;
+  animation: morph-word ease-in-out infinite both;
+}
+.morph-word:first-child {
+  opacity: 1;
+}
+@keyframes morph-word {
+  0% {
+    opacity: 0;
+    filter: blur(14px);
+    scale: 0.85;
+  }
+  6%,
+  23% {
+    opacity: 1;
+    filter: blur(0);
+    scale: 1;
+  }
+  30%,
+  100% {
+    opacity: 0;
+    filter: blur(14px);
+    scale: 1.15;
+  }
+}
+
+/* The landing photo wall: two identical halves, so half the width loops without a seam. */
+.marquee {
+  animation: marquee 60s linear infinite;
+}
+.marquee:hover {
+  animation-play-state: paused;
+}
+@keyframes marquee {
+  to {
+    translate: calc(-50% - 0.5rem) 0;
+  }
+}
+
+.morph-in {
+  animation: morph-in 0.8s var(--ease-out-expo) both;
+}
+@keyframes morph-in {
+  from {
+    opacity: 0;
+    filter: blur(14px);
+    translate: 0 14px;
+  }
+}
+
+/* Card poster to event banner, and cards gliding to new places when filtered. */
+::view-transition-group(*) {
+  animation-duration: 0.55s;
+  animation-timing-function: var(--ease-out-expo);
+}
+::view-transition-old(.morph),
+::view-transition-new(.morph) {
+  height: 100%;
+  object-fit: cover;
+}
+
+/* ---- layout ---- */
+.card-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1.25rem;
+}
+/* 2, 3, 4 then 6 columns, never 5 or 7, so more counts of cards end in a full row. */
+@media (min-width: 40rem) {
+  .card-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (min-width: 64rem) {
+  .card-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+@media (min-width: 80rem) {
+  .card-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+@media (min-width: 112rem) {
+  .card-grid {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+}
+
+/* Swipeable rows on native scroll snap. The padding leaves room for hover lift and focus rings. */
+.rail {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: min(62vw, 16rem);
+  gap: 1rem;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  padding: 6px 4px 10px;
+  scroll-padding-inline: 4px;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+}
+.rail > * {
+  scroll-snap-align: start;
+}
+.rail-wide {
+  grid-auto-columns: min(70vw, 18rem);
+}
+
+.city-card {
+  position: relative;
+  display: flex;
+  min-height: 11rem;
+  cursor: pointer;
+  flex-direction: column;
+  overflow: hidden;
+  border-radius: 1.5rem;
+  border: 2px solid transparent;
+  transition:
+    border-radius 0.5s var(--ease-out-expo),
+    border-color 0.2s,
+    translate 0.3s;
+}
+.city-card:hover {
+  border-radius: 3rem 1.5rem;
+  translate: 0 -4px;
+}
+.city-card[aria-pressed='true'] {
+  border-color: var(--color-brand);
+}
+
+.gallery {
+  display: grid;
+  grid-auto-rows: 9rem;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.75rem;
+}
+.gallery > :first-child {
+  grid-column: span 2;
+  grid-row: span 2;
+}
+.gallery > button {
+  cursor: pointer;
+}
+@media (min-width: 64rem) {
+  .gallery {
+    grid-auto-rows: 12rem;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+.day {
+  position: relative;
+  display: flex;
+  aspect-ratio: 1;
+  cursor: pointer;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: space-between;
+  overflow: hidden;
+  border-radius: 0.75rem;
+  border: 2px solid var(--color-line);
+  padding: 0.25rem 0.4rem;
+  transition:
+    border-radius 0.4s var(--ease-out-expo),
+    border-color 0.2s,
+    scale 0.2s;
+}
+.day:disabled {
+  cursor: default;
+  color: var(--color-fog);
+}
+.day:not(:disabled):hover {
+  scale: 1.05;
+}
+.day[aria-pressed='true'] {
+  border-color: var(--color-brand);
+  border-radius: 1.75rem;
+}
+
+/* ---- tickets ---- */
+.ticket {
+  overflow: hidden;
+  border-radius: 1.25rem;
+  border: 1px solid var(--color-line);
+  background: #17171a;
+}
+.stripes {
+  height: 2.75rem;
+  margin: 0 1.25rem 1.25rem;
+  background: repeating-linear-gradient(90deg, #fff 0 2px, transparent 2px 5px, #fff 5px 9px, transparent 9px 11px);
+  opacity: 0.8;
+}
+@media print {
+  /* Only while a ticket is open; other pages print as they are. */
+  html:has(.printable) {
+    height: 100vh;
+    overflow: hidden;
+  }
+  body:has(.printable) * {
+    visibility: hidden;
+    transition: none !important;
+  }
+  body:has(.printable) .printable,
+  body:has(.printable) .printable * {
+    visibility: visible;
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+}
+
+/* ---- motion ---- */
+.card-glow {
+  --gx: 50%;
+  --gy: 50%;
+  transition:
+    transform 0.3s var(--ease-out-expo),
+    border-color 0.3s,
+    box-shadow 0.3s;
+  transform: perspective(1000px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg));
+}
+.card-glow::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  border-radius: inherit;
+  background: radial-gradient(22rem circle at var(--gx) var(--gy), rgb(255 90 96 / 0.16), transparent 60%);
+  opacity: 0;
+  transition: opacity 0.3s;
+}
+@media (hover: hover) {
+  .card-glow:hover {
+    border-color: rgb(217 30 38 / 0.6);
+    box-shadow: 0 24px 50px -24px rgb(217 30 38 / 0.7);
+  }
+  .card-glow:hover::after {
+    opacity: 1;
+  }
+}
+
+.tile {
+  transition:
+    border-radius 0.5s var(--ease-out-expo),
+    translate 0.3s;
+}
+a:hover > .tile,
+a:focus-visible > .tile {
+  border-radius: 3rem 1.5rem;
+  translate: 0 -4px;
+}
+
+/* A shape that never stops changing. */
+.morph-blob {
+  border-radius: 42% 58% 63% 37% / 41% 44% 56% 59%;
+  animation: blob 9s ease-in-out infinite alternate;
+}
+@keyframes blob {
+  50% {
+    border-radius: 63% 37% 38% 62% / 55% 61% 39% 45%;
+  }
+  100% {
+    border-radius: 36% 64% 56% 44% / 62% 36% 64% 38%;
+  }
+}
+
+/* A new picture in the same frame arrives out of a blur. */
+.morph-img img,
+.tick {
+  display: inline-block;
+  animation: morph-in 0.6s var(--ease-out-expo);
+}
+.morph-img img {
+  display: block;
+}
+
+.kenburns {
+  animation: kenburns 9s ease-out both;
+}
+@keyframes kenburns {
+  from {
+    scale: 1;
+  }
+  to {
+    scale: 1.09;
+  }
+}
+
+.pop {
+  animation: pop 0.45s var(--ease-out-expo);
+}
+@keyframes pop {
+  0% {
+    scale: 0.4;
+  }
+  60% {
+    scale: 1.25;
+  }
+}
+
+@keyframes modal-in {
+  from {
+    opacity: 0;
+    scale: 0.94;
+    translate: 0 16px;
+  }
+}
+
+.confetti {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+.confetti i {
+  position: absolute;
+  top: -12px;
+  width: 8px;
+  height: 14px;
+  opacity: 0;
+  animation: fall ease-in forwards;
+}
+@keyframes fall {
+  0% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    translate: 0 30rem;
+    rotate: 640deg;
+  }
+}
+
+/* Scroll-driven, so it costs no script; browsers without it simply show the content. */
+@supports ((animation-timeline: view()) and (animation-range: entry)) {
+  @media (prefers-reduced-motion: no-preference) {
+    .reveal {
+      animation: reveal linear backwards;
+      animation-timeline: view();
+      animation-range: entry 0% entry 45%;
+    }
+    .parallax img {
+      animation: parallax linear both;
+      animation-timeline: scroll();
+      animation-range: 0 40rem;
+    }
+  }
+}
+@keyframes reveal {
+  from {
+    opacity: 0;
+    scale: 0.94;
+    translate: 0 2.5rem;
+  }
+}
+@keyframes parallax {
+  to {
+    translate: 0 5rem;
+    scale: 1.12;
+  }
+}
+
+/* The landing photo wall: columns drifting opposite ways, each two identical halves. */
+.wall > div > div {
+  animation: drift 50s linear infinite;
+}
+.wall > div:nth-child(even) > div {
+  animation-direction: reverse;
+  animation-duration: 64s;
+}
+@keyframes drift {
+  to {
+    translate: 0 -50%;
+  }
+}
+
+.faq summary::marker {
+  color: var(--color-brand-ink);
+}
+
+/* Route changes: the old page sinks back as the new one rises. */
+::view-transition-old(.page) {
+  animation: page-out 0.25s ease-in both;
+}
+::view-transition-new(.page) {
+  animation: page-in 0.45s var(--ease-out-expo) both;
+}
+@keyframes page-out {
+  to {
+    opacity: 0;
+    scale: 0.98;
+  }
+}
+@keyframes page-in {
+  from {
+    opacity: 0;
+    translate: 0 24px;
+  }
+}
+::view-transition-group(site-header) {
+  z-index: 10;
+}
+
 @keyframes skeleton-pulse {
   50% {
     opacity: 0.45;
@@ -229,5 +756,10 @@ body::before {
   *::after {
     animation: none !important;
     transition: none !important;
+  }
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
   }
 }

@@ -30,6 +30,20 @@ describe('signing in and registering', () => {
     });
   });
 
+  it('fills in a demo account and signs in with it', async () => {
+    const calls = fakeApi({
+      'POST /api/auth/login': { body: { token: 't', user: asha } },
+      'GET /api/events': { body: [makeEvent()] },
+    });
+    const user = renderApp('/login');
+
+    await user.click(screen.getByRole('button', { name: /asha@example\.test/ }));
+    await user.click(screen.getByRole('button', { name: 'Sign in' }));
+
+    expect(await screen.findByRole('article', { name: 'Neon Nights' })).toBeInTheDocument();
+    expect(calls[0]?.body).toEqual({ email: 'asha@example.test', password: 'demo1234' });
+  });
+
   it("shows the server's reason when signing in fails", async () => {
     fakeApi({ 'POST /api/auth/login': { status: 401, body: { error: 'Incorrect email or password' } } });
     const user = renderApp('/login');

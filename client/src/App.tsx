@@ -4,8 +4,11 @@ import { Layout } from './components/Layout';
 import { AdminPage } from './pages/AdminPage';
 import { AuthPage } from './pages/AuthPage';
 import { BookingsPage } from './pages/BookingsPage';
+import { CalendarPage } from './pages/CalendarPage';
+import { EventPage } from './pages/EventPage';
 import { EventsPage } from './pages/EventsPage';
 import { LandingPage } from './pages/LandingPage';
+import { SavedPage } from './pages/SavedPage';
 import { SessionProvider, useSession } from './session';
 
 function AppRoutes() {
@@ -26,6 +29,9 @@ function AppRoutes() {
     <Routes>
       <Route element={<Layout />}>
         <Route path="/" element={<EventsPage />} />
+        <Route path="/events/:id" element={<EventPage />} />
+        <Route path="/calendar" element={<CalendarPage />} />
+        <Route path="/saved" element={<SavedPage />} />
         <Route path="/bookings" element={<BookingsPage />} />
         {/* The API enforces the role; this only keeps the screen out of the way. */}
         {session.user.role === 'admin' && <Route path="/admin" element={<AdminPage />} />}
@@ -41,6 +47,8 @@ export function App() {
       <AppRoutes />
       <Toaster
         position="bottom-center"
+        // Clear of the dock that phones have along the bottom.
+        containerClassName="max-sm:!bottom-24"
         toastOptions={{ style: { background: '#101011', color: '#f5f5f7', borderRadius: 12, border: '1px solid #ffffff33' } }}
       />
     </SessionProvider>

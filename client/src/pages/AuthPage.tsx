@@ -1,20 +1,59 @@
 import { ArrowLeft } from 'lucide-react';
-import { useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link } from 'react-router';
 import { request } from '../api';
+import { photoUrl } from '../art';
+import { TOPIC_PHOTOS } from '../photos';
 import { Brand } from '../components/Brand';
 import { Button } from '../components/Button';
 import { Field } from '../components/Field';
 import { FormError } from '../components/FormError';
+import { MorphText } from '../components/MorphText';
 import { useSession } from '../session';
 import type { Session } from '../types';
 
-/** Brand above one centred glass panel on the dark art. */
+const SLIDES = Object.values(TOPIC_PHOTOS).map((pool) => pool[1]!);
+
+/** Kept in step with server/src/seed.ts and server/.env. */
+const DEMO_ACCOUNTS = [
+  ['User', 'asha@example.test', 'demo1234'],
+  ['Admin', 'admin@example.test', 'admin1234'],
+] as const;
+
+/** A new picture every few seconds, melting over the last. */
+function Slides() {
+  const [index, setIndex] = useState(() => Math.floor(Math.random() * SLIDES.length));
+  useEffect(() => {
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const timer = setInterval(() => setIndex((i) => (i + 1) % SLIDES.length), 4000);
+    return () => clearInterval(timer);
+  }, []);
+
+  return (
+    <img
+      key={index}
+      src={photoUrl(SLIDES[index]!, 1400)}
+      alt=""
+      className="morph-in absolute inset-0 size-full object-cover"
+    />
+  );
+}
+
+/** The form on one side; on wide screens changing photos and the morphing headline on the other. */
 export function AuthPage({ mode }: { mode: 'login' | 'register' }) {
   const { signIn } = useSession();
   const [error, setError] = useState<string>();
   const [busy, setBusy] = useState(false);
   const registering = mode === 'register';
+
+  const form = useRef<HTMLFormElement>(null);
+
+  function fill(email: string, password: string) {
+    const inputs = form.current!.elements;
+    (inputs.namedItem('email') as HTMLInputElement).value = email;
+    (inputs.namedItem('password') as HTMLInputElement).value = password;
+    setError(undefined);
+  }
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -30,8 +69,17 @@ export function AuthPage({ mode }: { mode: 'login' | 'register' }) {
   }
 
   return (
-    <main className="flex min-h-dvh items-center justify-center px-4 py-10">
-      <div className="w-full max-w-[460px]">
+    <main className="flex min-h-dvh items-center justify-center gap-6 p-4 lg:p-6">
+      <div className="relative hidden flex-1 self-stretch overflow-hidden rounded-[2rem] border border-line lg:block">
+        <Slides />
+        <div className="absolute inset-0 bg-linear-to-t from-black via-black/20 to-transparent" />
+        <p className="absolute inset-x-0 bottom-0 p-10 text-5xl leading-tight font-extrabold tracking-tight">
+          Your seat for
+          <br />
+          <MorphText words={['concerts', 'matches', 'plays', 'summits']} className="text-brand-ink" />
+        </p>
+      </div>
+      <div className="w-full max-w-[460px] lg:px-6">
         <div className="mb-8">
           <Brand />
         </div>
@@ -46,9 +94,10 @@ export function AuthPage({ mode }: { mode: 'login' | 'register' }) {
           </p>
 
           {/* Keyed so switching between the two forms starts clean. */}
-          <form key={mode} onSubmit={submit} className="grid gap-4">
+          <form key={mode} ref={form} onSubmit={submit} className="grid gap-4">
             {registering && <Field label="Name" name="name" autoComplete="name" required maxLength={80} />}
-            <Field label="Email" name="email" type="email" autoComplete="email" required />
+            {/* "username" is what password managers look for when saving an account. */}
+            <Field label="Email" name="email" type="email" autoComplete="username" spellCheck={false} required />
             <Field
               label="Password"
               name="password"
@@ -65,16 +114,23 @@ export function AuthPage({ mode }: { mode: 'login' | 'register' }) {
           </form>
 
           {!registering && (
-            <div className="mt-5 rounded-2xl border border-line bg-white/[0.03] p-4 text-xs text-fog">
-              <p className="mb-1.5 font-bold text-white/80">Demo accounts for testing</p>
-              <p>
-                User: <span className="font-mono text-white/90">asha@example.test</span> ·{' '}
-                <span className="font-mono text-white/90">demo1234</span>
-              </p>
-              <p className="mt-1">
-                Admin: <span className="font-mono text-white/90">admin@example.test</span> ·{' '}
-                <span className="font-mono text-white/90">change-me-please</span>
-              </p>
+            <div className="mt-5 rounded-2xl border border-line bg-white/[0.03] p-3 text-xs text-fog">
+              <p className="mb-2 px-1 font-bold text-white/80">Demo accounts. Tap one to fill it in.</p>
+              <div className="grid gap-2">
+                {DEMO_ACCOUNTS.map(([role, email, password]) => (
+                  <button
+                    key={role}
+                    type="button"
+                    onClick={() => fill(email, password)}
+                    className="min-h-11 cursor-pointer rounded-xl border border-line px-3 py-2 text-left transition-colors hover:border-white/40 hover:bg-white/5"
+                  >
+                    <span className="block font-bold text-white/80">{role}</span>
+                    <span className="block font-mono break-all text-white/90">
+                      {email} · {password}
+                    </span>
+                  </button>
+                ))}
+              </div>
             </div>
           )}
 

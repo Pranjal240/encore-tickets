@@ -38,7 +38,8 @@ describe('My Bookings', () => {
     expect(calls.some((c) => c.method === 'POST')).toBe(false);
     await user.click(screen.getByRole('button', { name: 'Yes, cancel' }));
 
-    expect(await screen.findByText('Cancelled')).toBeInTheDocument();
+    const card = screen.getByRole('article', { name: 'Neon Nights' });
+    expect(await within(card).findByText('Cancelled')).toBeInTheDocument();
   });
 
   it('says so when there are no bookings yet', async () => {

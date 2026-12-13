@@ -11,16 +11,20 @@ import { Modal } from './Modal';
 /** Creates an event, or edits `event` when given one. */
 export function EventFormDialog({
   event,
+  template,
   onClose,
   onSaved,
 }: {
   event?: EventItem;
+  /** Starts a new event from another one's details; the code stays blank since it must be unique. */
+  template?: EventItem;
   onClose(): void;
   onSaved(): void;
 }) {
   const { api } = useSession();
   const [error, setError] = useState<string>();
   const [busy, setBusy] = useState(false);
+  const from = event ?? template;
 
   async function submit(submitted: FormEvent<HTMLFormElement>) {
     submitted.preventDefault();
@@ -49,7 +53,7 @@ export function EventFormDialog({
     <Modal title={event ? 'Edit event' : 'New event'} onClose={onClose}>
       <form onSubmit={submit} className="grid grid-cols-2 gap-3">
         <Field label="Event code" name="code" defaultValue={event?.code} required maxLength={32} />
-        <SelectField label="Category" name="category" defaultValue={event?.category ?? CATEGORIES[0]}>
+        <SelectField label="Category" name="category" defaultValue={from?.category ?? CATEGORIES[0]}>
           {CATEGORIES.map((category) => (
             <option key={category} value={category}>
               {category}
@@ -57,17 +61,17 @@ export function EventFormDialog({
           ))}
         </SelectField>
         <div className="col-span-2">
-          <Field label="Name" name="name" defaultValue={event?.name} required maxLength={120} />
+          <Field label="Name" name="name" defaultValue={from?.name} required maxLength={120} />
         </div>
         <div className="col-span-2">
-          <Field label="Venue" name="venue" defaultValue={event?.venue} required maxLength={160} />
+          <Field label="Venue" name="venue" defaultValue={from?.venue} required maxLength={160} />
         </div>
         <div className="col-span-2">
           <Field
             label="Date and time"
             name="startsAt"
             type="datetime-local"
-            defaultValue={event && toLocalInput(event.startsAt)}
+            defaultValue={from && toLocalInput(from.startsAt)}
             required
           />
         </div>
@@ -77,11 +81,19 @@ export function EventFormDialog({
           type="number"
           min={0}
           step="0.01"
-          defaultValue={event?.price}
+          defaultValue={from?.price}
           required
         />
         {!event && (
-          <Field label="Seats available" name="seatsAvailable" type="number" min={0} step={1} required />
+          <Field
+            label="Seats available"
+            name="seatsAvailable"
+            type="number"
+            min={0}
+            step={1}
+            defaultValue={template?.seatsAvailable}
+            required
+          />
         )}
         <div className="col-span-2 grid gap-3">
           <FormError message={error} />

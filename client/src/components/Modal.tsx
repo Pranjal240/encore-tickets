@@ -5,9 +5,11 @@ export function Modal({
   title,
   onClose,
   children,
+  size = 'small',
 }: {
   title: string;
   onClose(): void;
+  size?: 'small' | 'medium' | 'wide';
   children: ReactNode;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
@@ -22,7 +24,7 @@ export function Modal({
   return (
     <dialog
       ref={ref}
-      className="modal"
+      className={`modal modal-${size}`}
       aria-labelledby={titleId}
       onClose={() => !ref.current?.open && onClose()}
       onClick={(e) => e.target === e.currentTarget && onClose()}

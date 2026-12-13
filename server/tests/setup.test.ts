@@ -1,7 +1,13 @@
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import request from 'supertest';
 import { describe, expect, it } from 'vitest';
+import { createApp } from '../src/app.js';
 import { loadConfig } from '../src/config.js';
+import { openDatabase } from '../src/db.js';
 import { seed } from '../src/seed.js';
-import { buildTestApp, NOW } from './helpers.js';
+import { buildTestApp, JWT_SECRET, NOW } from './helpers.js';
 
 describe('loadConfig', () => {
   it('refuses to start in production without a strong JWT secret', () => {
@@ -41,12 +47,45 @@ describe('seed', () => {
     const events = await ctx.api
       .get('/api/events')
       .set('Authorization', `Bearer ${login.body.token}`);
-    expect(events.body).toHaveLength(8);
+    expect(events.body).toHaveLength(36);
+  });
+
+  it('creates the demo user the sign-in page offers', async () => {
+    const ctx = buildTestApp();
+
+    await seed(ctx.db, admin, NOW);
+
+    const login = await ctx.api.post('/api/auth/login').send({ email: 'asha@example.test', password: 'demo1234' });
+    expect(login.body.user.role).toBe('user');
   });
 
   it('refuses a weak admin password', async () => {
     const ctx = buildTestApp();
 
     await expect(seed(ctx.db, { ...admin, password: 'short' }, NOW)).rejects.toThrow();
+  });
+});
+
+describe('accounts', () => {
+  it('can still sign in after the server restarts', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'encore-'));
+    const start = () => {
+      const db = openDatabase(join(dir, 'data.db'));
+      return { db, api: request(createApp({ db, jwtSecret: JWT_SECRET })) };
+    };
+    const account = { name: 'Ravi', email: 'ravi@example.test', password: 'super-secret-1' };
+
+    const before = start();
+    await before.api.post('/api/auth/register').send(account).expect(201);
+    before.db.close();
+    const after = start();
+    await after.api.post('/api/auth/login').send(account).expect(200);
+    after.db.close();
+
+    try {
+      rmSync(dir, { recursive: true, force: true });
+    } catch {
+      // Windows can keep the file locked for a moment; it is in the temp folder either way.
+    }
   });
 });

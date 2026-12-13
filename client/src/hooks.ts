@@ -1,24 +1,34 @@
-import { useCallback, useEffect, useState } from 'react';
+import { startTransition, useCallback, useEffect, useState } from 'react';
 import { useSession } from './session';
 
-/** GETs `path`, keeping the previous data on screen while a newer request is in flight. */
-export function useResource<T>(path: string) {
-  const { api } = useSession();
-  const [data, setData] = useState<T>();
+/**
+ * GETs `path` (nothing while it is undefined), keeping the previous data on screen while a newer
+ * request is in flight.
+ */
+export function useResource<T>(path?: string) {
+  const { api, cache } = useSession();
+  const [data, setData] = useState(() => cache.get(path ?? '') as T | undefined);
   const [error, setError] = useState<string>();
   const [version, setVersion] = useState(0);
 
   useEffect(() => {
+    if (!path) return;
     let stale = false;
     setError(undefined);
     api<T>('GET', path).then(
-      (result) => !stale && setData(result),
+      (result) => {
+        if (stale) return;
+        cache.set(path, result);
+        // A view transition paints over open dialogs, so refresh plainly while one is up.
+        if (document.querySelector('dialog[open]')) setData(result);
+        else startTransition(() => setData(result));
+      },
       (reason: Error) => !stale && setError(reason.message),
     );
     return () => {
       stale = true;
     };
-  }, [api, path, version]);
+  }, [api, cache, path, version]);
 
   const reload = useCallback(() => setVersion((v) => v + 1), []);
   return { data, error, reload };

@@ -7,14 +7,15 @@ export function SkeletonGrid({ count = 6 }: { count?: number }) {
     <div role="status" className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
       <span className="sr-only">Loading</span>
       {Array.from({ length: count }, (_, i) => (
-        <div key={i} className="glass rounded-[22px] p-6">
-          <div className="skeleton h-4 w-24" />
-          <div className="skeleton my-7 h-14 w-36" />
-          <div className="skeleton mb-2 h-7 w-4/5" />
-          <div className="skeleton h-4 w-3/5" />
-          <div className="mt-5 flex items-center justify-between border-t border-line pt-4">
-            <div className="skeleton h-9 w-20" />
-            <div className="skeleton h-11 w-28" />
+        <div key={i} className="glass overflow-hidden rounded-3xl">
+          <div className="skeleton aspect-[16/11] !rounded-none" />
+          <div className="p-5">
+            <div className="skeleton mb-2 h-6 w-4/5" />
+            <div className="skeleton h-4 w-3/5" />
+            <div className="mt-5 flex items-center justify-between">
+              <div className="skeleton h-7 w-20" />
+              <div className="skeleton h-11 w-28" />
+            </div>
           </div>
         </div>
       ))}

@@ -1,6 +1,9 @@
 import '@testing-library/jest-dom/vitest';
-import { cleanup } from '@testing-library/react';
+import { cleanup, configure } from '@testing-library/react';
 import { afterEach, vi } from 'vitest';
+
+// Coverage instrumentation slows the first render past the 1s default.
+configure({ asyncUtilTimeout: 4000 });
 
 // jsdom does not implement the native dialog methods.
 HTMLDialogElement.prototype.showModal ??= function (this: HTMLDialogElement) {

@@ -13,6 +13,8 @@ interface SessionContextValue {
   signOut(): void;
   /** `request` with the current token; an expired token ends the session. */
   api: Api;
+  /** Last response per path, so a page revisited paints at once. Dropped with the session. */
+  cache: Map<string, unknown>;
 }
 
 const SessionContext = createContext<SessionContextValue | null>(null);
@@ -55,7 +57,11 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     [token, signOut, navigate],
   );
 
-  const value = useMemo(() => ({ session, signIn, signOut, api }), [session, signIn, signOut, api]);
+  const cache = useMemo(() => new Map<string, unknown>(), [token]);
+  const value = useMemo(
+    () => ({ session, signIn, signOut, api, cache }),
+    [session, signIn, signOut, api, cache],
+  );
   return <SessionContext value={value}>{children}</SessionContext>;
 }
 

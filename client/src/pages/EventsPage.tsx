@@ -1,76 +1,144 @@
-import { useState } from 'react';
+import { Flame, History, LayoutGrid, List, PartyPopper, Sparkles, Wallet } from 'lucide-react';
+import { useState, ViewTransition } from 'react';
+import { cityOf } from '../art';
 import { BookDialog } from '../components/BookDialog';
-import { Button } from '../components/Button';
+import { CategoryPicker } from '../components/CategoryPicker';
+import { CityCards } from '../components/CityCards';
 import { EventCard } from '../components/EventCard';
-import { Field, SelectField } from '../components/Field';
-import { PageTitle } from '../components/PageTitle';
+import { FilterBar, type Sort } from '../components/FilterBar';
+import { MorphText } from '../components/MorphText';
+import { Rail } from '../components/Rail';
+import { Spotlight } from '../components/Spotlight';
 import { EmptyState, ErrorState, SkeletonGrid } from '../components/States';
+import { Tile } from '../components/Tile';
+import { searchPath, useBrowse } from '../filters';
 import { useDebounced, useNow, useResource } from '../hooks';
-import { CATEGORIES, type EventItem } from '../types';
+import { useSession } from '../session';
+import { useRecent, useViewMode } from '../store';
+import type { EventItem } from '../types';
 
-const EMPTY = { name: '', venue: '', category: '', from: '', to: '', minPrice: '', maxPrice: '' };
+const ORDER: Record<Sort, (a: EventItem, b: EventItem) => number> = {
+  soonest: (a, b) => a.startsAt.localeCompare(b.startsAt),
+  cheapest: (a, b) => a.price - b.price,
+  priciest: (a, b) => b.price - a.price,
+};
 
-function buildPath(filters: typeof EMPTY) {
-  const query = new URLSearchParams();
-  for (const [key, value] of Object.entries(filters)) {
-    if (!value) continue;
-    // Dates in the filter bar mean whole local days, converted to UTC for the API.
-    if (key === 'from') query.set(key, new Date(`${value}T00:00:00`).toISOString());
-    else if (key === 'to') query.set(key, new Date(`${value}T23:59:59.999`).toISOString());
-    else query.set(key, value);
-  }
-  return query.size ? `/api/events/search?${query}` : '/api/events';
-}
+const WEEK = 7 * 24 * 60 * 60 * 1000;
 
 export function EventsPage() {
-  const [filters, setFilters] = useState(EMPTY);
-  const { data: events, error, reload } = useResource<EventItem[]>(buildPath(useDebounced(filters)));
+  const { session } = useSession();
+  const { filters, pick } = useBrowse();
+  const [sort, setSort] = useState<Sort>('soonest');
   const [booking, setBooking] = useState<EventItem>();
+  const [view, setView] = useViewMode();
+  const recent = useRecent();
   const now = useNow();
 
-  const bind = (key: keyof typeof EMPTY) => ({
-    value: filters[key],
-    onChange: (e: { target: { value: string } }) => setFilters((f) => ({ ...f, [key]: e.target.value })),
-  });
+  const path = searchPath(useDebounced(filters));
+  const filtering = path !== '/api/events';
+  // Every upcoming event feeds the banner, rows and city cards, whatever is filtered.
+  const all = useResource<EventItem[]>('/api/events');
+  const matches = useResource<EventItem[]>(filtering ? path : undefined);
+  const error = all.error ?? (filtering ? matches.error : undefined);
+  const results = filtering ? (matches.data ?? all.data) : all.data;
+  const events = results && [...results].sort(ORDER[sort]);
+
+  const upcoming = (all.data ?? []).filter((e) => Date.parse(e.startsAt) > now);
+  const cities = [...new Set(upcoming.map((e) => cityOf(e.venue)))].sort();
+  // Choosing a city narrows the whole page to it, not only the grid.
+  const inCity = cities.includes(filters.venue)
+    ? upcoming.filter((e) => cityOf(e.venue) === filters.venue)
+    : upcoming;
+  // The rows are for browsing; once someone is narrowing things down they get out of the way.
+  const browsing = !Object.entries(filters).some(([key, value]) => key !== 'venue' && value);
+
+  const bookable = inCity.filter((e) => e.seatsAvailable > 0);
+  const rows = [
+    {
+      from: 'selling',
+      title: 'Selling fast',
+      icon: <Flame aria-hidden="true" />,
+      events: bookable.filter((e) => e.seatsAvailable <= 100),
+    },
+    {
+      from: 'week',
+      title: 'This week',
+      icon: <PartyPopper aria-hidden="true" />,
+      events: inCity.filter((e) => Date.parse(e.startsAt) - now <= WEEK),
+    },
+    {
+      from: 'budget',
+      title: 'Free and under ₹500',
+      icon: <Wallet aria-hidden="true" />,
+      events: bookable.filter((e) => e.price <= 500),
+    },
+    {
+      from: 'recent',
+      title: 'Recently viewed',
+      icon: <History aria-hidden="true" />,
+      events: recent.ids.flatMap((id) => upcoming.filter((e) => e.id === id)),
+    },
+  ];
+
+  const reload = () => {
+    all.reload();
+    matches.reload();
+  };
 
   return (
     <>
-      <PageTitle number="01" label="Events" title="Upcoming events">
-        Search by name, venue, category, date or price.
-      </PageTitle>
+      {bookable.length > 0 && <Spotlight key={filters.venue} events={bookable.slice(0, 5)} />}
 
-      <form
-        role="search"
-        aria-label="Filter events"
-        onSubmit={(e) => e.preventDefault()}
-        className="glass mb-4 grid grid-cols-2 gap-3 rounded-[20px] p-4 sm:p-5 md:grid-cols-4"
-      >
-        <div className="col-span-2">
-          <Field label="Search by name" type="search" placeholder="Try “jazz”" {...bind('name')} />
-        </div>
-        <Field label="Venue" {...bind('venue')} />
-        <SelectField label="Category" {...bind('category')}>
-          <option value="">Any</option>
-          {CATEGORIES.map((category) => (
-            <option key={category} value={category}>
-              {category}
-            </option>
-          ))}
-        </SelectField>
-        <div className="max-[26rem]:col-span-2">
-          <Field label="From" type="date" {...bind('from')} />
-        </div>
-        <div className="max-[26rem]:col-span-2">
-          <Field label="To" type="date" {...bind('to')} />
-        </div>
-        <Field label="Min price" type="number" min={0} inputMode="decimal" {...bind('minPrice')} />
-        <Field label="Max price" type="number" min={0} inputMode="decimal" {...bind('maxPrice')} />
-        {Object.values(filters).some(Boolean) && (
-          <Button variant="ghost" className="col-span-2 md:col-span-4" onClick={() => setFilters(EMPTY)}>
-            Clear filters
-          </Button>
+      <h1 className="mb-5 text-2xl font-extrabold tracking-tight sm:text-4xl">
+        Hi {session!.user.name.split(' ')[0]}, what do you want to book?{' '}
+        <MorphText words={['Concerts', 'Matches', 'Plays', 'Summits']} className="text-brand-ink" />
+      </h1>
+      <CategoryPicker selected={filters.category} events={inCity} onSelect={(category) => pick({ category })} />
+
+      {browsing &&
+        rows.map(
+          (row) =>
+            row.events.length > 0 && (
+              <Rail key={row.from} title={row.title} icon={row.icon}>
+                {row.events.slice(0, 12).map((event) => (
+                  <Tile key={event.id} event={event} from={row.from} />
+                ))}
+              </Rail>
+            ),
         )}
-      </form>
+
+      {browsing && cities.length > 1 && (
+        <Rail title="Explore by city" icon={<Sparkles aria-hidden="true" />} wide>
+          <CityCards events={upcoming} selected={filters.venue} onSelect={(venue) => pick({ venue })} />
+        </Rail>
+      )}
+
+      <div className="mt-12 mb-4 flex flex-wrap items-center justify-between gap-3">
+        <h2 className="flex items-baseline gap-3 text-2xl font-extrabold tracking-tight">
+          {filtering ? 'Results' : 'Upcoming events'}
+          {events && <span className="font-mono text-sm text-fog">{events.length}</span>}
+        </h2>
+        <div role="group" aria-label="Layout" className="flex gap-2">
+          {(
+            [
+              ['grid', LayoutGrid],
+              ['list', List],
+            ] as const
+          ).map(([mode, Icon]) => (
+            <button
+              key={mode}
+              type="button"
+              aria-label={`${mode === 'grid' ? 'Grid' : 'List'} view`}
+              aria-pressed={view === mode}
+              onClick={() => setView(mode)}
+              className="chip grid size-11 place-items-center !p-0"
+            >
+              <Icon className="size-4" aria-hidden="true" />
+            </button>
+          ))}
+        </div>
+      </div>
+      <FilterBar cities={cities} sort={sort} onSort={setSort} />
 
       {error ? (
         <ErrorState message={error} onRetry={reload} />
@@ -81,9 +149,13 @@ export function EventsPage() {
           <p className="text-fog">Try a different name, date or price range.</p>
         </EmptyState>
       ) : (
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <div className={view === 'list' ? 'grid gap-4 xl:grid-cols-2' : 'card-grid'}>
           {events.map((event) => (
-            <EventCard key={event.id} event={event} now={now} onBook={() => setBooking(event)} />
+            <ViewTransition key={event.id}>
+              <div className="reveal grid">
+                <EventCard event={event} now={now} list={view === 'list'} onBook={() => setBooking(event)} />
+              </div>
+            </ViewTransition>
           ))}
         </div>
       )}
