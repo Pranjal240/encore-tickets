@@ -1,0 +1,9 @@
+node_modules/
+prompts/
+.playwright-mcp/
+*.pdf
+server/data.db*
+server/coverage/
+client/coverage/
+.env
+.env*.local
