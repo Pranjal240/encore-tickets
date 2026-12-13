@@ -1,0 +1,104 @@
+import type { DatabaseSync } from 'node:sqlite';
+import { HttpError } from '../errors.js';
+import type { EventInput } from './event.schema.js';
+
+export interface Event extends EventInput {
+  id: number;
+}
+
+type EventRow = Omit<Event, 'price'> & { priceCents: number };
+
+const COLUMNS = `id, code, name, venue, category, starts_at AS startsAt,
+  price_cents AS priceCents, seats_available AS seatsAvailable`;
+
+const SQLITE_CONSTRAINT_UNIQUE = 2067;
+
+const toEvent = ({ priceCents, ...row }: EventRow): Event => ({ ...row, price: priceCents / 100 });
+const toCents = (price: number) => Math.round(price * 100);
+
+export function createEventService(db: DatabaseSync, now: () => Date) {
+  function get(id: number): Event {
+    const row = db
+      .prepare(`SELECT ${COLUMNS} FROM events WHERE id = ? AND deleted_at IS NULL`)
+      .get(id) as EventRow | undefined;
+    if (!row) throw new HttpError(404, 'Event not found');
+    return toEvent(row);
+  }
+
+  /** Runs a write, translating a clash on the unique code into a message people understand. */
+  function guardCode<T>(code: string, write: () => T): T {
+    try {
+      return write();
+    } catch (error) {
+      if ((error as { errcode?: number }).errcode === SQLITE_CONSTRAINT_UNIQUE) {
+        throw new HttpError(409, `Event code ${code} is already in use`, {
+          code: 'Already in use',
+        });
+      }
+      throw error;
+    }
+  }
+
+  return {
+    get,
+
+    listUpcoming(): Event[] {
+      const rows = db
+        .prepare(
+          `SELECT ${COLUMNS} FROM events
+           WHERE deleted_at IS NULL AND starts_at > ? ORDER BY starts_at, id`,
+        )
+        .all(now().toISOString()) as unknown as EventRow[];
+      return rows.map(toEvent);
+    },
+
+    create(input: EventInput): Event {
+      const { lastInsertRowid } = guardCode(input.code, () =>
+        db
+          .prepare(
+            `INSERT INTO events (code, name, venue, category, starts_at, price_cents, seats_available)
+             VALUES (?, ?, ?, ?, ?, ?, ?)`,
+          )
+          .run(
+            input.code,
+            input.name,
+            input.venue,
+            input.category,
+            input.startsAt,
+            toCents(input.price),
+            input.seatsAvailable,
+          ),
+      );
+      return get(Number(lastInsertRowid));
+    },
+
+    update(id: number, changes: Partial<EventInput>): Event {
+      const next = { ...get(id), ...changes };
+      guardCode(next.code, () =>
+        db
+          .prepare(
+            `UPDATE events SET code = ?, name = ?, venue = ?, category = ?, starts_at = ?,
+             price_cents = ?, seats_available = ? WHERE id = ?`,
+          )
+          .run(
+            next.code,
+            next.name,
+            next.venue,
+            next.category,
+            next.startsAt,
+            toCents(next.price),
+            next.seatsAvailable,
+            id,
+          ),
+      );
+      return get(id);
+    },
+
+    remove(id: number): void {
+      get(id);
+      db.prepare('UPDATE events SET deleted_at = ? WHERE id = ?').run(now().toISOString(), id);
+    },
+  };
+}
+
+export type EventService = ReturnType<typeof createEventService>;

@@ -1,8 +1,11 @@
 import express from 'express';
 import type { DatabaseSync } from 'node:sqlite';
+import { requireAuth } from './auth/auth.middleware.js';
 import { authRoutes } from './auth/auth.routes.js';
 import { createAuthService } from './auth/auth.service.js';
 import { errorHandler } from './errors.js';
+import { eventRoutes } from './events/event.routes.js';
+import { createEventService } from './events/event.service.js';
 
 export interface AppOptions {
   db: DatabaseSync;
@@ -12,12 +15,16 @@ export interface AppOptions {
 }
 
 /** Composition root: wires the database, services and routes together. */
-export function createApp({ db, jwtSecret }: AppOptions) {
+export function createApp({ db, jwtSecret, now = () => new Date() }: AppOptions) {
   const app = express();
   app.disable('x-powered-by');
   app.use(express.json({ limit: '10kb' }));
 
+  const events = createEventService(db, now);
+  const signedIn = requireAuth(jwtSecret);
+
   app.use('/api/auth', authRoutes(createAuthService(db, jwtSecret)));
+  app.use('/api/events', signedIn, eventRoutes(events));
 
   app.use(errorHandler);
   return app;
