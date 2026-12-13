@@ -1,13 +1,15 @@
-import { useState, type CSSProperties, type FormEvent } from 'react';
+import { ArrowLeft } from 'lucide-react';
+import { useState, type FormEvent } from 'react';
 import { Link } from 'react-router';
 import { request } from '../api';
+import { Brand } from '../components/Brand';
 import { Button } from '../components/Button';
 import { Field } from '../components/Field';
 import { FormError } from '../components/FormError';
-import { Brand } from '../components/Layout';
 import { useSession } from '../session';
 import type { Session } from '../types';
 
+/** Brand above one centred glass panel on the dark art. */
 export function AuthPage({ mode }: { mode: 'login' | 'register' }) {
   const { signIn } = useSession();
   const [error, setError] = useState<string>();
@@ -28,50 +30,69 @@ export function AuthPage({ mode }: { mode: 'login' | 'register' }) {
   }
 
   return (
-    <main className="mx-auto grid min-h-dvh max-w-5xl items-center gap-10 px-4 py-10 md:grid-cols-2">
-      <section className="rise">
-        <Brand />
-        <p className="mt-6 font-display text-4xl leading-none font-extrabold sm:text-6xl">
-          The lights go down.
-          <span className="block text-brand-ink">Be in the room.</span>
-        </p>
-        <p className="mt-4 max-w-md text-fog">
-          Concerts, conferences, matches and theatre. Pick your event, choose your tickets, done.
-        </p>
-      </section>
+    <main className="flex min-h-dvh items-center justify-center px-4 py-10">
+      <div className="w-full max-w-[460px]">
+        <div className="mb-8">
+          <Brand />
+        </div>
+        <div className="glass-strong rounded-3xl p-6 sm:p-8">
+          <h1 className="text-2xl font-extrabold tracking-tight">
+            {registering ? 'Create your account' : 'Sign in'}
+          </h1>
+          <p className="mt-2 mb-6 text-sm text-fog">
+            {registering
+              ? 'One account to book and manage your tickets.'
+              : 'Book seats for concerts, conferences, sport and theatre.'}
+          </p>
 
-      <section className="glass rise p-6 sm:p-8" style={{ '--i': 2 } as CSSProperties}>
-        <h1 className="mb-6 text-3xl font-extrabold">
-          {registering ? 'Create your account' : 'Sign in'}
-        </h1>
-        <form key={mode} onSubmit={submit} className="grid gap-4">
-          {registering && <Field label="Name" name="name" autoComplete="name" required maxLength={80} />}
-          <Field label="Email" name="email" type="email" autoComplete="email" required />
-          <Field
-            label="Password"
-            name="password"
-            type="password"
-            autoComplete={registering ? 'new-password' : 'current-password'}
-            required
-            minLength={registering ? 8 : undefined}
-          />
-          {registering && <p className="-mt-2 text-xs text-fog">At least 8 characters.</p>}
-          <FormError message={error} />
-          <Button type="submit" loading={busy}>
-            {registering ? 'Create account' : 'Sign in'}
-          </Button>
-        </form>
-        <p className="mt-5 text-center text-sm text-fog">
-          {registering ? 'Already have an account?' : 'New here?'}{' '}
-          <Link
-            to={registering ? '/login' : '/register'}
-            onClick={() => setError(undefined)}
-            className="font-bold text-brand-ink underline-offset-4 hover:underline"
-          >
-            {registering ? 'Sign in instead' : 'Create an account'}
-          </Link>
-        </p>
-      </section>
+          {/* Keyed so switching between the two forms starts clean. */}
+          <form key={mode} onSubmit={submit} className="grid gap-4">
+            {registering && <Field label="Name" name="name" autoComplete="name" required maxLength={80} />}
+            <Field label="Email" name="email" type="email" autoComplete="email" required />
+            <Field
+              label="Password"
+              name="password"
+              type="password"
+              autoComplete={registering ? 'new-password' : 'current-password'}
+              required
+              minLength={registering ? 8 : undefined}
+            />
+            {registering && <p className="-mt-2 text-xs text-fog">At least 8 characters.</p>}
+            <FormError message={error} />
+            <Button type="submit" loading={busy} className="min-h-12">
+              {registering ? 'Create account' : 'Sign in'}
+            </Button>
+          </form>
+
+          {!registering && (
+            <div className="mt-5 rounded-2xl border border-line bg-white/[0.03] p-4 text-xs text-fog">
+              <p className="mb-1.5 font-bold text-white/80">Demo accounts for testing</p>
+              <p>
+                User: <span className="font-mono text-white/90">asha@example.test</span> ·{' '}
+                <span className="font-mono text-white/90">demo1234</span>
+              </p>
+              <p className="mt-1">
+                Admin: <span className="font-mono text-white/90">admin@example.test</span> ·{' '}
+                <span className="font-mono text-white/90">change-me-please</span>
+              </p>
+            </div>
+          )}
+
+          <div className="mt-6 flex items-center justify-between gap-3 border-t border-line pt-5 text-xs">
+            <span className="text-fog">{registering ? 'Already have an account?' : 'New to Encore?'}</span>
+            <Link
+              to={registering ? '/login' : '/register'}
+              onClick={() => setError(undefined)}
+              className="py-2 font-bold text-brand-ink hover:underline"
+            >
+              {registering ? 'Sign in instead' : 'Create an account'}
+            </Link>
+          </div>
+        </div>
+        <Link to="/" className="mt-4 inline-flex min-h-11 items-center gap-2 text-sm text-fog hover:text-white">
+          <ArrowLeft className="size-3.5" aria-hidden="true" /> Back to home
+        </Link>
+      </div>
     </main>
   );
 }

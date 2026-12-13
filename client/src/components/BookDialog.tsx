@@ -18,15 +18,16 @@ export function BookDialog({
   onChanged(): void;
 }) {
   const { api } = useSession();
-  const [value, setValue] = useState('1');
+  const [raw, setRaw] = useState('1');
   const [error, setError] = useState<string>();
   const [busy, setBusy] = useState(false);
   const inputId = useId();
 
-  const tickets = Number(value);
-  const valid = Number.isInteger(tickets) && tickets >= 1 && tickets <= event.seatsAvailable;
+  const count = Number(raw);
+  const valid = Number.isInteger(count) && count >= 1 && count <= event.seatsAvailable;
+
   const step = (delta: number) =>
-    setValue(String(Math.min(event.seatsAvailable, Math.max(1, Math.trunc(tickets || 0) + delta))));
+    setRaw(String(Math.min(event.seatsAvailable, Math.max(1, Math.trunc(count || 0) + delta))));
 
   async function submit(submitted: FormEvent) {
     submitted.preventDefault();
@@ -34,14 +35,13 @@ export function BookDialog({
     setBusy(true);
     setError(undefined);
     try {
-      await api('POST', `/api/events/${event.id}/book`, { tickets });
-      toast.success(`Booked ${tickets} for ${event.name}`);
+      await api('POST', `/api/events/${event.id}/book`, { tickets: count });
+      toast.success(`Booked ${count} for ${event.name}`);
       onClose();
     } catch (reason) {
       setError((reason as Error).message);
       setBusy(false);
     }
-    // Either way the seat count may have moved.
     onChanged();
   }
 
@@ -66,8 +66,8 @@ export function BookDialog({
               inputMode="numeric"
               min={1}
               max={event.seatsAvailable}
-              value={value}
-              onChange={(e) => setValue(e.target.value)}
+              value={raw}
+              onChange={(e) => setRaw(e.target.value)}
               aria-invalid={!valid}
             />
             <Button variant="ghost" aria-label="Increase" onClick={() => step(1)}>
@@ -78,12 +78,14 @@ export function BookDialog({
             Choose a whole number from 1 to {event.seatsAvailable}.
           </p>
         </div>
-        <p className="flex items-baseline justify-between border-t-2 border-dashed border-line pt-4">
+
+        <p className="flex items-baseline justify-between border-t border-line pt-4">
           <span className="text-fog">Total</span>
-          <span className="font-display text-3xl font-extrabold tabular-nums">
-            {valid ? formatMoney(tickets * event.price) : '—'}
+          <span className="font-mono text-3xl font-semibold">
+            {valid ? formatMoney(count * event.price) : '—'}
           </span>
         </p>
+
         <FormError message={error} />
         <Button type="submit" loading={busy} disabled={!valid}>
           Confirm booking

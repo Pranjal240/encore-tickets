@@ -17,6 +17,12 @@ export const formatDateTime = (iso: string) =>
     minute: '2-digit',
   });
 
+export const formatTime = (iso: string) =>
+  new Date(iso).toLocaleTimeString('en-IN', {
+    hour: 'numeric',
+    minute: '2-digit',
+  });
+
 /** ISO instant to the local value a datetime-local input expects. */
 export function toLocalInput(iso: string) {
   const date = new Date(iso);

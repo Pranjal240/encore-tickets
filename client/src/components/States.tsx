@@ -1,19 +1,19 @@
+import { AlertCircle, CalendarX } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { Button } from './Button';
 
-/** Loading placeholder shaped like the ticket cards it stands in for. */
-export function CardGridSkeleton({ count = 6 }: { count?: number }) {
+export function SkeletonGrid({ count = 6 }: { count?: number }) {
   return (
-    <div role="status" className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+    <div role="status" className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
       <span className="sr-only">Loading</span>
       {Array.from({ length: count }, (_, i) => (
-        <div key={i} className="glass p-5">
-          <div className="skeleton mb-4 h-5 w-24" />
-          <div className="skeleton mb-3 h-7 w-4/5" />
-          <div className="skeleton mb-2 h-4 w-3/5" />
-          <div className="skeleton mb-6 h-4 w-2/5" />
-          <div className="flex items-center justify-between">
-            <div className="skeleton h-8 w-20" />
+        <div key={i} className="glass rounded-[22px] p-6">
+          <div className="skeleton h-4 w-24" />
+          <div className="skeleton my-7 h-14 w-36" />
+          <div className="skeleton mb-2 h-7 w-4/5" />
+          <div className="skeleton h-4 w-3/5" />
+          <div className="mt-5 flex items-center justify-between border-t border-line pt-4">
+            <div className="skeleton h-9 w-20" />
             <div className="skeleton h-11 w-28" />
           </div>
         </div>
@@ -22,24 +22,35 @@ export function CardGridSkeleton({ count = 6 }: { count?: number }) {
   );
 }
 
-export function Notice({ title, children }: { title: string; children?: ReactNode }) {
+export function EmptyState({
+  title,
+  icon = <CalendarX aria-hidden="true" />,
+  children,
+}: {
+  title: string;
+  icon?: ReactNode;
+  children?: ReactNode;
+}) {
   return (
-    <div className="glass rise grid place-items-center gap-3 px-6 py-16 text-center">
-      <h2 className="text-xl font-extrabold">{title}</h2>
+    <div className="glass grid place-items-center gap-3 rounded-[20px] px-6 py-14 text-center">
+      <span className="grid size-12 place-items-center rounded-2xl border border-line bg-white/[0.05] text-fog [&_svg]:size-5">
+        {icon}
+      </span>
+      <h2 className="font-extrabold">{title}</h2>
       {children}
     </div>
   );
 }
 
-export function LoadError({ message, onRetry }: { message: string; onRetry(): void }) {
+export function ErrorState({ message, onRetry }: { message: string; onRetry(): void }) {
   return (
-    <Notice title="Could not load this">
-      <p role="alert" className="text-fog">
+    <EmptyState title="Could not load this" icon={<AlertCircle aria-hidden="true" />}>
+      <p role="alert" className="text-sm text-fog">
         {message}
       </p>
       <Button variant="ghost" onClick={onRetry}>
         Try again
       </Button>
-    </Notice>
+    </EmptyState>
   );
 }

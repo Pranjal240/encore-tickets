@@ -1,9 +1,11 @@
-import { useState, type CSSProperties } from 'react';
+import { CircleCheck, CircleSlash } from 'lucide-react';
+import { useState } from 'react';
 import toast from 'react-hot-toast';
 import { Link } from 'react-router';
 import { Button } from '../components/Button';
 import { ConfirmDialog } from '../components/ConfirmDialog';
-import { CardGridSkeleton, LoadError, Notice } from '../components/States';
+import { PageTitle } from '../components/PageTitle';
+import { EmptyState, ErrorState, SkeletonGrid } from '../components/States';
 import { formatDateTime, formatMoney } from '../format';
 import { useResource } from '../hooks';
 import { useSession } from '../session';
@@ -22,38 +24,37 @@ export function BookingsPage() {
 
   return (
     <>
-      <h1 className="mb-6 text-4xl font-extrabold sm:text-5xl">My Bookings</h1>
+      <PageTitle number="02" label="Tickets" title="My Bookings">
+        Cancel any time before the event starts.
+      </PageTitle>
 
       {error ? (
-        <LoadError message={error} onRetry={reload} />
+        <ErrorState message={error} onRetry={reload} />
       ) : !bookings ? (
-        <CardGridSkeleton count={3} />
+        <SkeletonGrid count={3} />
       ) : bookings.length === 0 ? (
-        <Notice title="No bookings yet">
+        <EmptyState title="No bookings yet">
           <Link to="/" className="btn btn-primary">
             Browse events
           </Link>
-        </Notice>
+        </EmptyState>
       ) : (
-        <div className="grid gap-4">
-          {bookings.map((booking, index) => {
+        <div className="glass divide-y divide-line rounded-[20px]">
+          {bookings.map((booking) => {
             const cancelled = booking.status === 'cancelled';
+            const Icon = cancelled ? CircleSlash : CircleCheck;
             return (
               <article
                 key={booking.id}
                 aria-label={booking.event.name}
-                className="glass rise flex flex-wrap items-center gap-x-8 gap-y-4 p-5"
-                style={{ '--i': index } as CSSProperties}
+                className="flex flex-wrap items-center gap-x-8 gap-y-4 p-5 sm:p-6"
               >
                 <div className="min-w-60 flex-1">
-                  <span
-                    className={`mb-2 inline-block rounded-full px-3 py-1 text-xs font-bold tracking-widest uppercase ${
-                      cancelled ? 'bg-white/10 text-fog' : 'bg-mint/15 text-mint'
-                    }`}
-                  >
+                  <p className={`eyebrow mb-2 flex items-center gap-1.5 ${cancelled ? '!text-fog' : '!text-mint'}`}>
+                    <Icon className="size-3.5" aria-hidden="true" />
                     {cancelled ? 'Cancelled' : 'Confirmed'}
-                  </span>
-                  <h2 className={`text-2xl font-extrabold break-words ${cancelled ? 'text-fog' : ''}`}>
+                  </p>
+                  <h2 className={`text-xl font-extrabold tracking-tight break-words ${cancelled ? 'text-fog' : ''}`}>
                     {booking.event.name}
                   </h2>
                   <p className="text-sm text-fog">
@@ -61,18 +62,18 @@ export function BookingsPage() {
                   </p>
                   <p className="text-xs text-fog">Booked {formatDateTime(booking.bookedAt)}</p>
                 </div>
-                <div className="tabular-nums">
-                  <p
-                    className={`font-display text-2xl font-extrabold ${cancelled ? 'text-fog line-through' : ''}`}
-                  >
+
+                <div className="font-mono">
+                  <p className={`text-xl font-semibold ${cancelled ? 'text-fog line-through' : ''}`}>
                     {formatMoney(booking.totalPrice)}
                   </p>
-                  <p className="text-sm text-fog">
+                  <p className="text-xs text-fog">
                     {booking.tickets} × {formatMoney(booking.unitPrice)}
                   </p>
                 </div>
+
                 {booking.canCancel && (
-                  <Button variant="ghost" onClick={() => setCancelling(booking)}>
+                  <Button variant="danger" onClick={() => setCancelling(booking)}>
                     Cancel booking
                   </Button>
                 )}

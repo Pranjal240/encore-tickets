@@ -1,60 +1,86 @@
 @import 'tailwindcss';
 
-/* Dark stage: near-black, one hot red, mint and amber for state. */
+/*
+ * Visual language follows Credentia, an earlier project by the same author: flat glass with a hairline
+ * border over still dark art, one red, numbered headings, and a button that floods from the pointer.
+ */
 @theme {
-  --color-stage: #0a0a0b;
-  --color-panel: #131316;
-  --color-line: rgb(255 255 255 / 0.11);
-  --color-fog: #a1a1aa;
+  --color-stage: #000000;
+  --color-panel: #101011;
+  --color-line: rgb(255 255 255 / 0.12);
+  --color-fog: #9a9aa2;
   --color-brand: #d91e26;
-  --color-brand-ink: #ff6b71;
+  --color-brand-ink: #ff5a60;
   --color-mint: #3ddc97;
   --color-amber: #ffb84d;
-  --font-sans: 'Plus Jakarta Sans', ui-sans-serif, system-ui, sans-serif;
-  --font-display: 'Bricolage Grotesque', 'Plus Jakarta Sans', sans-serif;
-  --ease-out-soft: cubic-bezier(0.16, 1, 0.3, 1);
+  --font-sans: 'Manrope', ui-sans-serif, system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, monospace;
+  --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 :root {
   color-scheme: dark;
 }
 
-body {
-  min-height: 100dvh;
-  background:
-    radial-gradient(60rem 30rem at 85% -10%, rgb(217 30 38 / 0.2), transparent 70%),
-    radial-gradient(40rem 26rem at -10% 10%, rgb(120 60 255 / 0.1), transparent 70%),
-    var(--color-stage);
-  background-attachment: fixed;
-  color: #f5f5f7;
-  font-family: var(--font-sans);
-  -webkit-font-smoothing: antialiased;
+html {
+  background: #000;
 }
 
-h1,
-h2,
-h3 {
-  font-family: var(--font-display);
-  letter-spacing: -0.02em;
+body {
+  min-height: 100dvh;
+  color: #f5f5f7;
+  font-family: var(--font-sans);
+  line-height: 1.55;
+  -webkit-font-smoothing: antialiased;
+  overflow-x: clip;
+}
+
+/* Drawn once and held still: nothing behind the glass moves. */
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  background: url('/stage.svg') center / 100% 100%;
+}
+
+::selection {
+  background: rgb(217 30 38 / 0.6);
+  color: #fff;
 }
 
 :focus-visible {
   outline: 2px solid var(--color-brand-ink);
-  outline-offset: 2px;
+  outline-offset: 3px;
 }
 
 @layer components {
   .glass {
     background: rgb(255 255 255 / 0.045);
     border: 1px solid var(--color-line);
+    box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.09);
+  }
+  .glass-strong {
+    background: rgb(255 255 255 / 0.08);
+    border: 1px solid rgb(255 255 255 / 0.2);
     box-shadow:
-      inset 0 1px 0 rgb(255 255 255 / 0.08),
+      inset 0 1px 0 rgb(255 255 255 / 0.09),
       0 12px 40px -14px rgb(0 0 0 / 0.75);
-    border-radius: 1.25rem;
+    backdrop-filter: blur(16px);
   }
 
-  /* A button that presses in, and catches the light on hover. */
+  .eyebrow {
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    color: var(--color-brand-ink);
+  }
+
+  /* The fill starts where the pointer came in (--x, --y) and the label turns to match. */
   .btn {
+    --fill: #fff;
+    --on-fill: #0a0a0a;
     position: relative;
     isolation: isolate;
     overflow: hidden;
@@ -65,128 +91,101 @@ h3 {
     align-items: center;
     justify-content: center;
     gap: 0.5rem;
-    border-radius: 0.875rem;
-    padding: 0.6rem 1.25rem;
-    font-size: 0.9rem;
+    border: 1.5px solid transparent;
+    border-radius: 0.75rem;
+    padding: 0.55rem 1.35rem;
+    font-size: 0.875rem;
     font-weight: 700;
+    letter-spacing: -0.01em;
+    white-space: nowrap;
+    user-select: none;
     transition:
-      transform 0.18s var(--ease-out-soft),
-      box-shadow 0.18s var(--ease-out-soft),
-      background-color 0.18s;
+      color 0.25s,
+      transform 0.15s ease-out,
+      box-shadow 0.15s ease-out;
   }
   .btn::after {
     content: '';
     position: absolute;
-    inset: 0;
+    left: var(--x, 50%);
+    top: var(--y, 50%);
     z-index: -1;
-    background: linear-gradient(105deg, transparent 35%, rgb(255 255 255 / 0.25) 50%, transparent 65%);
-    transform: translateX(-120%);
-    transition: transform 0.55s var(--ease-out-soft);
+    width: 250%;
+    aspect-ratio: 1;
+    border-radius: 50%;
+    background: var(--fill);
+    translate: -50% -50%;
+    scale: 0;
+    transition: scale 0.5s var(--ease-out-expo);
   }
-  .btn:hover:not(:disabled)::after {
-    transform: translateX(120%);
+  .btn:focus-visible:not(:disabled) {
+    color: var(--on-fill);
+  }
+  .btn:focus-visible:not(:disabled)::after {
+    scale: 1;
+  }
+  @media (hover: hover) {
+    .btn:hover:not(:disabled) {
+      color: var(--on-fill);
+      transform: translateY(-2px);
+    }
+    .btn:hover:not(:disabled)::after {
+      scale: 1;
+    }
   }
   .btn:active:not(:disabled) {
-    transform: translateY(2px) scale(0.98);
+    transform: scale(0.98);
   }
   .btn:disabled {
     cursor: not-allowed;
     opacity: 0.45;
   }
   .btn-primary {
-    background: linear-gradient(180deg, #e02a32, #b80f17);
-    color: white;
-    box-shadow:
-      inset 0 1px 0 rgb(255 255 255 / 0.3),
-      0 3px 0 #7d0b11,
-      0 10px 24px -10px rgb(217 30 38 / 0.8);
+    background: var(--color-brand);
+    border-color: var(--color-brand);
+    color: #fff;
   }
-  .btn-primary:active:not(:disabled) {
-    box-shadow:
-      inset 0 1px 0 rgb(255 255 255 / 0.2),
-      0 1px 0 #7d0b11;
+  .btn-primary:hover:not(:disabled) {
+    box-shadow: 0 12px 30px -12px rgb(217 30 38 / 0.6);
   }
   .btn-ghost {
-    background: rgb(255 255 255 / 0.06);
-    border: 1px solid var(--color-line);
-    color: #f5f5f7;
+    background: rgb(255 255 255 / 0.04);
+    border-color: rgb(255 255 255 / 0.28);
+    color: #fff;
   }
-  .btn-ghost:hover:not(:disabled) {
-    background: rgb(255 255 255 / 0.11);
+  .btn-danger {
+    --fill: var(--color-brand);
+    --on-fill: #fff;
+    border-color: var(--color-brand);
+    color: var(--color-brand-ink);
   }
 
   .field {
     width: 100%;
-    min-height: 2.75rem;
-    border-radius: 0.875rem;
-    border: 1px solid var(--color-line);
-    background: rgb(0 0 0 / 0.35);
-    padding: 0.55rem 0.9rem;
+    height: 3rem;
+    border-radius: 0.75rem;
+    border: 1px solid rgb(255 255 255 / 0.1);
+    background-color: rgb(255 255 255 / 0.04);
+    padding: 0 1rem;
     font-size: 1rem;
     color: inherit;
+    outline: none;
     transition:
-      border-color 0.2s,
-      box-shadow 0.2s;
+      border-color 0.15s,
+      background-color 0.15s;
   }
   .field:focus {
-    border-color: var(--color-brand-ink);
-    box-shadow: 0 0 0 4px rgb(217 30 38 / 0.25);
-    outline: none;
+    border-color: rgb(217 30 38 / 0.7);
+    background-color: rgb(255 255 255 / 0.06);
   }
   select.field option {
     background: var(--color-panel);
   }
 
-  /* Tear line of a ticket stub, with a punched notch at each end. */
-  .perforation {
-    position: relative;
-    border-top: 2px dashed var(--color-line);
-  }
-  .perforation::before,
-  .perforation::after {
-    content: '';
-    position: absolute;
-    top: -0.75rem;
-    height: 1.4rem;
-    width: 1.4rem;
-    border-radius: 999px;
-    background: var(--color-stage);
-    border: 1px solid var(--color-line);
-  }
-  .perforation::before {
-    left: -0.75rem;
-  }
-  .perforation::after {
-    right: -0.75rem;
-  }
-
-  .lift {
-    transition:
-      translate 0.25s var(--ease-out-soft),
-      border-color 0.25s,
-      box-shadow 0.25s;
-  }
-  .lift:hover {
-    translate: 0 -4px;
-    border-color: rgb(255 107 113 / 0.45);
-    box-shadow: 0 24px 50px -20px rgb(217 30 38 / 0.45);
-  }
-
-  .rise {
-    animation: rise 0.45s var(--ease-out-soft) both;
-    animation-delay: calc(min(var(--i, 0), 8) * 45ms);
-  }
-
   .skeleton {
-    border-radius: 0.6rem;
-    background: linear-gradient(
-      100deg,
-      rgb(255 255 255 / 0.05) 30%,
-      rgb(255 255 255 / 0.12) 50%,
-      rgb(255 255 255 / 0.05) 70%
-    );
-    background-size: 220% 100%;
-    animation: shimmer 1.4s linear infinite;
+    background: rgb(255 255 255 / 0.06);
+    border-radius: 10px;
+    animation: skeleton-pulse 1.6s ease-in-out infinite;
   }
 
   .modal {
@@ -195,36 +194,32 @@ h3 {
     max-height: calc(100dvh - 2rem);
     overflow-x: hidden;
     overflow-y: auto;
-    background: var(--color-panel);
+    background: rgb(16 16 17 / 0.96);
     color: inherit;
-    border: 1px solid var(--color-line);
-    border-radius: 1.5rem;
+    border: 1px solid rgb(255 255 255 / 0.2);
+    border-radius: 1.25rem;
     padding: 1.5rem;
   }
-  .modal[open] {
-    animation: pop 0.25s var(--ease-out-soft);
-  }
   .modal::backdrop {
-    background: rgb(0 0 0 / 0.65);
-    backdrop-filter: blur(6px);
+    background: rgb(0 0 0 / 0.7);
   }
 }
 
-@keyframes rise {
+/* Landing hero entrance; --i staggers the pieces. */
+.hero-up {
+  animation: hero-up 0.7s var(--ease-out-expo) both;
+  animation-delay: calc(var(--i, 0) * 70ms);
+}
+@keyframes hero-up {
   from {
     opacity: 0;
-    transform: translateY(18px);
+    translate: 0 18px;
   }
 }
-@keyframes shimmer {
-  to {
-    background-position: -220% 0;
-  }
-}
-@keyframes pop {
-  from {
-    opacity: 0;
-    transform: translateY(12px) scale(0.96);
+
+@keyframes skeleton-pulse {
+  50% {
+    opacity: 0.45;
   }
 }
 

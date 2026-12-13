@@ -1,103 +1,94 @@
-import { useState, type ChangeEvent } from 'react';
+import { useState } from 'react';
 import { BookDialog } from '../components/BookDialog';
 import { Button } from '../components/Button';
 import { EventCard } from '../components/EventCard';
 import { Field, SelectField } from '../components/Field';
-import { CardGridSkeleton, LoadError, Notice } from '../components/States';
+import { PageTitle } from '../components/PageTitle';
+import { EmptyState, ErrorState, SkeletonGrid } from '../components/States';
 import { useDebounced, useNow, useResource } from '../hooks';
 import { CATEGORIES, type EventItem } from '../types';
 
-const NO_FILTERS = { name: '', venue: '', category: '', from: '', to: '', minPrice: '', maxPrice: '' };
-type Filters = typeof NO_FILTERS;
+const EMPTY = { name: '', venue: '', category: '', from: '', to: '', minPrice: '', maxPrice: '' };
 
-/** The plain list when nothing is chosen, otherwise the search endpoint. */
-function eventsPath(filters: Filters) {
-  const params = new URLSearchParams();
+function buildPath(filters: typeof EMPTY) {
+  const query = new URLSearchParams();
   for (const [key, value] of Object.entries(filters)) {
     if (!value) continue;
-    // Dates are picked in the visitor's time zone, so send the instants that day covers there.
-    if (key === 'from') params.set(key, new Date(`${value}T00:00:00`).toISOString());
-    else if (key === 'to') params.set(key, new Date(`${value}T23:59:59.999`).toISOString());
-    else params.set(key, value);
+    // Dates in the filter bar mean whole local days, converted to UTC for the API.
+    if (key === 'from') query.set(key, new Date(`${value}T00:00:00`).toISOString());
+    else if (key === 'to') query.set(key, new Date(`${value}T23:59:59.999`).toISOString());
+    else query.set(key, value);
   }
-  return params.size ? `/api/events/search?${params}` : '/api/events';
+  return query.size ? `/api/events/search?${query}` : '/api/events';
 }
 
 export function EventsPage() {
-  const [filters, setFilters] = useState(NO_FILTERS);
-  const { data: events, error, reload } = useResource<EventItem[]>(eventsPath(useDebounced(filters)));
+  const [filters, setFilters] = useState(EMPTY);
+  const { data: events, error, reload } = useResource<EventItem[]>(buildPath(useDebounced(filters)));
   const [booking, setBooking] = useState<EventItem>();
   const now = useNow();
 
-  const bind = (key: keyof Filters) => ({
+  const bind = (key: keyof typeof EMPTY) => ({
     value: filters[key],
-    onChange: (e: ChangeEvent<HTMLInputElement | HTMLSelectElement>) =>
-      setFilters((current) => ({ ...current, [key]: e.target.value })),
+    onChange: (e: { target: { value: string } }) => setFilters((f) => ({ ...f, [key]: e.target.value })),
   });
 
   return (
     <>
-      <h1 className="mb-1 text-4xl font-extrabold sm:text-5xl">Upcoming events</h1>
-      <p className="mb-6 text-fog">Find your night out and grab a seat before it goes.</p>
+      <PageTitle number="01" label="Events" title="Upcoming events">
+        Search by name, venue, category, date or price.
+      </PageTitle>
 
       <form
         role="search"
         aria-label="Filter events"
         onSubmit={(e) => e.preventDefault()}
-        className="glass mb-8 grid grid-cols-2 gap-3 p-4 md:grid-cols-4"
+        className="glass mb-4 grid grid-cols-2 gap-3 rounded-[20px] p-4 sm:p-5 md:grid-cols-4"
       >
         <div className="col-span-2">
           <Field label="Search by name" type="search" placeholder="Try “jazz”" {...bind('name')} />
         </div>
         <Field label="Venue" {...bind('venue')} />
         <SelectField label="Category" {...bind('category')}>
-          <option value="">All categories</option>
+          <option value="">Any</option>
           {CATEGORIES.map((category) => (
             <option key={category} value={category}>
               {category}
             </option>
           ))}
         </SelectField>
-        <Field label="From" type="date" {...bind('from')} />
-        <Field label="To" type="date" {...bind('to')} />
+        <div className="max-[26rem]:col-span-2">
+          <Field label="From" type="date" {...bind('from')} />
+        </div>
+        <div className="max-[26rem]:col-span-2">
+          <Field label="To" type="date" {...bind('to')} />
+        </div>
         <Field label="Min price" type="number" min={0} inputMode="decimal" {...bind('minPrice')} />
         <Field label="Max price" type="number" min={0} inputMode="decimal" {...bind('maxPrice')} />
         {Object.values(filters).some(Boolean) && (
-          <Button
-            variant="ghost"
-            className="col-span-2 md:col-span-4"
-            onClick={() => setFilters(NO_FILTERS)}
-          >
+          <Button variant="ghost" className="col-span-2 md:col-span-4" onClick={() => setFilters(EMPTY)}>
             Clear filters
           </Button>
         )}
       </form>
 
       {error ? (
-        <LoadError message={error} onRetry={reload} />
+        <ErrorState message={error} onRetry={reload} />
       ) : !events ? (
-        <CardGridSkeleton />
+        <SkeletonGrid />
       ) : events.length === 0 ? (
-        <Notice title="No events match">
+        <EmptyState title="No events match">
           <p className="text-fog">Try a different name, date or price range.</p>
-        </Notice>
+        </EmptyState>
       ) : (
-        <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-          {events.map((event, index) => (
-            <EventCard
-              key={event.id}
-              event={event}
-              index={index}
-              now={now}
-              onBook={() => setBooking(event)}
-            />
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          {events.map((event) => (
+            <EventCard key={event.id} event={event} now={now} onBook={() => setBooking(event)} />
           ))}
         </div>
       )}
 
-      {booking && (
-        <BookDialog event={booking} onClose={() => setBooking(undefined)} onChanged={reload} />
-      )}
+      {booking && <BookDialog event={booking} onClose={() => setBooking(undefined)} onChanged={reload} />}
     </>
   );
 }

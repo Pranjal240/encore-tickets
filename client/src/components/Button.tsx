@@ -1,15 +1,26 @@
 import { LoaderCircle } from 'lucide-react';
-import type { ButtonHTMLAttributes } from 'react';
+import type { ButtonHTMLAttributes, PointerEvent } from 'react';
 
-type Props = ButtonHTMLAttributes<HTMLButtonElement> & {
-  variant?: 'primary' | 'ghost';
-  loading?: boolean;
-};
+type Variant = 'primary' | 'ghost' | 'danger';
 
-export function Button({ variant = 'primary', loading, className = '', children, ...props }: Props) {
+function trackPointer(event: PointerEvent<HTMLButtonElement>) {
+  const rect = event.currentTarget.getBoundingClientRect();
+  event.currentTarget.style.setProperty('--x', `${event.clientX - rect.left}px`);
+  event.currentTarget.style.setProperty('--y', `${event.clientY - rect.top}px`);
+}
+
+export function Button({
+  variant = 'primary',
+  loading,
+  className = '',
+  children,
+  ...props
+}: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: Variant; loading?: boolean }) {
   return (
     <button
       type="button"
+      onPointerEnter={trackPointer}
+      onPointerLeave={trackPointer}
       {...props}
       className={`btn btn-${variant} ${className}`}
       disabled={loading || props.disabled}

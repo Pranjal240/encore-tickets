@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from 'react';
+import { useNavigate } from 'react-router';
 import { ApiError, request } from './api';
 import type { Session } from './types';
 
@@ -26,6 +27,7 @@ function restore(): Session | null {
 
 export function SessionProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState(restore);
+  const navigate = useNavigate();
 
   const signIn = useCallback((next: Session) => {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
@@ -43,11 +45,14 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       try {
         return await request<T>(method, path, { token, body });
       } catch (error) {
-        if (error instanceof ApiError && error.status === 401 && token) signOut();
+        if (error instanceof ApiError && error.status === 401 && token) {
+          signOut();
+          navigate('/login');
+        }
         throw error;
       }
     },
-    [token, signOut],
+    [token, signOut, navigate],
   );
 
   const value = useMemo(() => ({ session, signIn, signOut, api }), [session, signIn, signOut, api]);

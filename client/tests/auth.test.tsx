@@ -49,3 +49,17 @@ describe('signing in and registering', () => {
     expect(localStorage.getItem('session')).toBeNull();
   });
 });
+
+describe('password field', () => {
+  it('can be revealed and hidden again', async () => {
+    fakeApi({});
+    const user = renderApp('/login');
+    const password = screen.getByLabelText('Password');
+
+    await user.click(screen.getByRole('button', { name: 'Show password' }));
+    expect(password).toHaveAttribute('type', 'text');
+
+    await user.click(screen.getByRole('button', { name: 'Hide password' }));
+    expect(password).toHaveAttribute('type', 'password');
+  });
+});
