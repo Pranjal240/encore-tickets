@@ -1,6 +1,6 @@
 import type { DatabaseSync } from 'node:sqlite';
 import { HttpError } from '../errors.js';
-import type { EventInput } from './event.schema.js';
+import type { EventInput, SearchFilters } from './event.schema.js';
 
 export interface Event extends EventInput {
   id: number;
@@ -14,6 +14,8 @@ const COLUMNS = `id, code, name, venue, category, starts_at AS startsAt,
 const SQLITE_CONSTRAINT_UNIQUE = 2067;
 
 const toEvent = ({ priceCents, ...row }: EventRow): Event => ({ ...row, price: priceCents / 100 });
+/** Makes %, _ and \ in a search term match themselves. */
+const contains = (term: string) => `%${term.replace(/[\\%_]/g, '\\$&')}%`;
 const toCents = (price: number) => Math.round(price * 100);
 
 export function createEventService(db: DatabaseSync, now: () => Date) {
@@ -42,13 +44,29 @@ export function createEventService(db: DatabaseSync, now: () => Date) {
   return {
     get,
 
-    listUpcoming(): Event[] {
+    /** Upcoming events only, unless `from` explicitly reaches back into the past. */
+    search(filters: SearchFilters): Event[] {
+      const { name, venue, category, from, to, minPrice, maxPrice } = filters;
+      const clauses = ['deleted_at IS NULL', from ? 'starts_at >= ?' : 'starts_at > ?'];
+      const values: (string | number)[] = [from ?? now().toISOString()];
+
+      const where = (clause: string, value: string | number | undefined) => {
+        if (value === undefined) return;
+        clauses.push(clause);
+        values.push(value);
+      };
+      where("name LIKE ? ESCAPE '\\'", name && contains(name));
+      where("venue LIKE ? ESCAPE '\\'", venue && contains(venue));
+      where('category = ?', category);
+      where('starts_at <= ?', to);
+      where('price_cents >= ?', minPrice === undefined ? undefined : toCents(minPrice));
+      where('price_cents <= ?', maxPrice === undefined ? undefined : toCents(maxPrice));
+
       const rows = db
         .prepare(
-          `SELECT ${COLUMNS} FROM events
-           WHERE deleted_at IS NULL AND starts_at > ? ORDER BY starts_at, id`,
+          `SELECT ${COLUMNS} FROM events WHERE ${clauses.join(' AND ')} ORDER BY starts_at, id`,
         )
-        .all(now().toISOString()) as unknown as EventRow[];
+        .all(...values) as unknown as EventRow[];
       return rows.map(toEvent);
     },
 

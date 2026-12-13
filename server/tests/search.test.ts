@@ -55,6 +55,7 @@ describe('GET /api/events/search', () => {
     ['price range, inclusive', { minPrice: '500', maxPrice: '1500' }, ['ROCK', 'DEVS']],
     ['start of a date range', { from: '2027-03-01' }, ['DEVS']],
     ['a date range, including the whole last day', { from: '2027-02-01', to: '2027-02-10' }, ['ROCK']],
+    ['end of a range only, still upcoming', { to: '2027-02-28' }, ['ROCK']],
     ['several filters together', { name: 'r', category: 'conference' }, []],
   ])('filters by %s', async (_label, query, expected) => {
     expect((await search(query)).codes).toEqual(expected);

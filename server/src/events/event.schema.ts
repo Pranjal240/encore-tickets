@@ -36,4 +36,44 @@ export const eventUpdateSchema = eventSchema
   .partial()
   .refine((changes) => Object.keys(changes).length > 0, 'Provide at least one field to update');
 
+/** A date on its own covers the whole day (UTC); a date-time is taken as given. */
+const boundary = (label: string, timeOfDay: string) =>
+  z
+    .union([z.iso.date(), z.iso.datetime({ offset: true })], {
+      error: `${label} must be a date such as 2027-03-01`,
+    })
+    .transform((value) =>
+      new Date(value.length === 10 ? `${value}T${timeOfDay}Z` : value).toISOString(),
+    );
+
+const priceLimit = (label: string) =>
+  z.coerce.number({ error: `${label} must be a number` }).min(0, `${label} cannot be negative`);
+
+const searchFields = z
+  .object({
+    name: text('Name', 120),
+    venue: text('Venue', 160),
+    category: eventSchema.shape.category,
+    from: boundary('Start date', '00:00:00.000'),
+    to: boundary('End date', '23:59:59.999'),
+    minPrice: priceLimit('Minimum price'),
+    maxPrice: priceLimit('Maximum price'),
+  })
+  .partial()
+  .refine((q) => q.minPrice === undefined || q.maxPrice === undefined || q.minPrice <= q.maxPrice, {
+    message: 'Minimum price cannot be above maximum price',
+    path: ['minPrice'],
+  })
+  .refine((q) => !q.from || !q.to || q.from <= q.to, {
+    message: 'Start date cannot be after end date',
+    path: ['from'],
+  });
+
+/** Empty form fields arrive as "", which means "no filter". */
+export const searchSchema = z.preprocess(
+  (query) => Object.fromEntries(Object.entries(query as object).filter(([, value]) => value !== '')),
+  searchFields,
+);
+
+export type SearchFilters = z.infer<typeof searchFields>;
 export type EventInput = z.infer<typeof eventSchema>;
