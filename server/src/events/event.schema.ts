@@ -32,6 +32,8 @@ export const eventSchema = z.object({
   seatsAvailable: seatCount('Seats', 0),
 });
 
+export const addSeatsSchema = z.object({ seats: seatCount('Seats', 1) });
+
 export const eventUpdateSchema = eventSchema
   .partial()
   .refine((changes) => Object.keys(changes).length > 0, 'Provide at least one field to update');

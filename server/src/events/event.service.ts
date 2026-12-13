@@ -1,4 +1,5 @@
 import type { DatabaseSync } from 'node:sqlite';
+import { transaction } from '../db.js';
 import { HttpError } from '../errors.js';
 import type { EventInput, SearchFilters } from './event.schema.js';
 
@@ -112,9 +113,25 @@ export function createEventService(db: DatabaseSync, now: () => Date) {
       return get(id);
     },
 
-    remove(id: number): void {
+    addSeats(id: number, seats: number): Event {
       get(id);
-      db.prepare('UPDATE events SET deleted_at = ? WHERE id = ?').run(now().toISOString(), id);
+      db.prepare('UPDATE events SET seats_available = seats_available + ? WHERE id = ?').run(
+        seats,
+        id,
+      );
+      return get(id);
+    },
+
+    /** Soft-deletes the event. Holders of tickets for a future date have them cancelled. */
+    remove(id: number): void {
+      transaction(db, () => {
+        const { startsAt } = get(id);
+        const deletedAt = now().toISOString();
+        db.prepare('UPDATE events SET deleted_at = ? WHERE id = ?').run(deletedAt, id);
+        if (startsAt > deletedAt) {
+          db.prepare("UPDATE bookings SET status = 'cancelled' WHERE event_id = ?").run(id);
+        }
+      });
     },
   };
 }

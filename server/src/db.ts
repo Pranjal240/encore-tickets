@@ -26,6 +26,19 @@ const SCHEMA = `
 
   -- A deleted event releases its code for reuse.
   CREATE UNIQUE INDEX IF NOT EXISTS events_live_code ON events (code) WHERE deleted_at IS NULL;
+
+  CREATE TABLE IF NOT EXISTS bookings (
+    id               INTEGER PRIMARY KEY,
+    user_id          INTEGER NOT NULL REFERENCES users (id),
+    event_id         INTEGER NOT NULL REFERENCES events (id),
+    tickets          INTEGER NOT NULL CHECK (tickets >= 1),
+    unit_price_cents INTEGER NOT NULL,  -- price at the time of booking
+    total_cents      INTEGER NOT NULL,
+    booked_at        TEXT NOT NULL,
+    status           TEXT NOT NULL CHECK (status IN ('confirmed', 'cancelled'))
+  );
+
+  CREATE INDEX IF NOT EXISTS bookings_by_user ON bookings (user_id, booked_at);
 `;
 
 /** Opens (and if needed creates) the SQLite database at `path`. */
@@ -33,4 +46,17 @@ export function openDatabase(path: string): DatabaseSync {
   const db = new DatabaseSync(path);
   db.exec(SCHEMA);
   return db;
+}
+
+/** Runs `work` atomically: every write in it is kept, or none is. */
+export function transaction<T>(db: DatabaseSync, work: () => T): T {
+  db.exec('BEGIN IMMEDIATE');
+  try {
+    const result = work();
+    db.exec('COMMIT');
+    return result;
+  } catch (error) {
+    db.exec('ROLLBACK');
+    throw error;
+  }
 }
